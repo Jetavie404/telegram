@@ -46,8 +46,34 @@ export function createWebhookHandler(
   options?: WebhookHandlerOptions
 ): (request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse) => Promise<void>;
 
+export interface TelegramContext {
+  bot: TelegramClient; update: Record<string, unknown> & { update_id: number };
+  updateType?: string; payload?: any; message?: any; callbackQuery?: any; chat?: any; from?: any;
+  text: string; match: any;
+  reply(text: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  replyWithHTML(text: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  deleteMessage(): Promise<boolean>; answerCallbackQuery(extra?: Record<string, unknown>): Promise<boolean>;
+  ban(userId: number, extra?: Record<string, unknown>): Promise<boolean>;
+  restrict(userId: number, permissions: Record<string, unknown>, extra?: Record<string, unknown>): Promise<boolean>;
+  getChatMember(userId: number): Promise<Record<string, unknown>>;
+}
+export type TelegramMiddleware = (ctx: TelegramContext, next: () => Promise<unknown>) => unknown | Promise<unknown>;
+export interface ModerationOptions {
+  welcome?: boolean | string | ((user: any, chat: any) => string);
+  welcomeMessage?: string | ((user: any, chat: any) => string); welcomeBots?: boolean;
+  left?: boolean | string | ((user: any, chat: any) => string);
+  leftMessage?: string | ((user: any, chat: any) => string);
+  afk?: boolean | { command?: string };
+}
+export function createContext(bot: TelegramClient, update: Record<string, unknown> & { update_id: number }): TelegramContext;
+export function composeMiddleware(middleware: TelegramMiddleware[]): (ctx: TelegramContext) => Promise<unknown>;
+export function createModerationMiddleware(options?: ModerationOptions): TelegramMiddleware;
+
 export class TelegramClient extends EventEmitter {
   constructor(token: string, options?: TelegramClientOptions);
+  use(middleware: TelegramMiddleware): this;
+  command(name: string, handler: TelegramMiddleware): this;
+  onText(pattern: RegExp, handler: TelegramMiddleware): this;
   readonly token: string;
   readonly offset: number;
   readonly polling: boolean;
