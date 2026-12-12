@@ -86,10 +86,10 @@ export interface ModerationOptions {
   antiFlood?: boolean | AntiFloodOptions;
   ignoreUsers?: Array<number | string>;
 }
-export interface ModerationMiddleware extends TelegramMiddleware {
+export type ModerationMiddleware = TelegramMiddleware & {
   getWarnings(chatId: number | string, userId: number | string): number;
   resetWarnings(chatId: number | string, userId: number | string): boolean;
-}
+};
 export function createContext(bot: TelegramClient, update: Record<string, unknown> & { update_id: number }): TelegramContext;
 export function composeMiddleware(middleware: TelegramMiddleware[]): (ctx: TelegramContext) => Promise<unknown>;
 export function createModerationMiddleware(options?: ModerationOptions): ModerationMiddleware;
