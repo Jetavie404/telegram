@@ -113,6 +113,61 @@ export class TelegramClient extends EventEmitter {
     return this.call('sendChatAction', { chat_id: chatId, action, ...extra });
   }
 
+  async sendContact(chatId, phoneNumber, firstName, extra = {}) {
+    return this.call('sendContact', {
+      chat_id: chatId, phone_number: phoneNumber, first_name: firstName, ...extra
+    });
+  }
+
+  async sendVenue(chatId, latitude, longitude, title, address, extra = {}) {
+    return this.call('sendVenue', {
+      chat_id: chatId, latitude, longitude, title, address, ...extra
+    });
+  }
+
+  async sendPoll(chatId, question, options, extra = {}) {
+    if (!Array.isArray(options) || options.length < 2) {
+      throw new TypeError('A poll must contain at least two options.');
+    }
+    return this.call('sendPoll', { chat_id: chatId, question, options, ...extra });
+  }
+
+  async forwardMessage(chatId, fromChatId, messageId, extra = {}) {
+    return this.call('forwardMessage', {
+      chat_id: chatId, from_chat_id: fromChatId, message_id: messageId, ...extra
+    });
+  }
+
+  async copyMessage(chatId, fromChatId, messageId, extra = {}) {
+    return this.call('copyMessage', {
+      chat_id: chatId, from_chat_id: fromChatId, message_id: messageId, ...extra
+    });
+  }
+
+  async getChat(chatId) {
+    return this.call('getChat', { chat_id: chatId });
+  }
+
+  async getChatMember(chatId, userId) {
+    return this.call('getChatMember', { chat_id: chatId, user_id: userId });
+  }
+
+  async getChatAdministrators(chatId) {
+    return this.call('getChatAdministrators', { chat_id: chatId });
+  }
+
+  async pinChatMessage(chatId, messageId, extra = {}) {
+    return this.call('pinChatMessage', {
+      chat_id: chatId, message_id: messageId, ...extra
+    });
+  }
+
+  async unpinChatMessage(chatId, messageId, extra = {}) {
+    return this.call('unpinChatMessage', {
+      chat_id: chatId, message_id: messageId, ...extra
+    });
+  }
+
   async editMessageText(text, extra = {}) {
     return this.call('editMessageText', { text, ...extra });
   }
