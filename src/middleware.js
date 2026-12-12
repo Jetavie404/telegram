@@ -35,7 +35,7 @@ function getLinks(message, text) {
         : text.slice(entity.offset, entity.offset + entity.length));
     }
   }
-  for (const match of text.matchAll(/(?:https?:\/\/|www\.|t\.me\/)[^\\s<>()]+/gi)) {
+  for (const match of text.matchAll(/(?:https?:\/\/|www\.|t\.me\/)[^\s<>()]+/gi)) {
     links.push(match[0].replace(/[.,!?;:]+$/, ''));
   }
   return [...new Set(links)];
