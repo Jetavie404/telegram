@@ -6,5 +6,3 @@ coverage/
 *.log
 .DS_Store
 
-# Local example bot configuration
-examples/config.js
