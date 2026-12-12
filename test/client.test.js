@@ -304,3 +304,73 @@ test('middleware failures are emitted as middleware.error', async () => {
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(received, failure);
 });
+
+
+test('anti-link moderation deletes disallowed links and tracks warnings', async () => {
+  const calls = [];
+  const bot = new TelegramClient('123:test', { fetch: async (url, options) => {
+    calls.push({ method: url.split('/').pop(), body: JSON.parse(options.body) });
+    return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+  }});
+  const moderation = createModerationMiddleware({ antiLink: {
+    allowlist: ['trusted.example'], warningLimit: 2, muteDuration: 0
+  }});
+  bot.use(moderation);
+  bot.processUpdate({ update_id: 500, message: {
+    message_id: 10, text: 'visit https://bad.example', chat: { id: -100, type: 'supergroup' },
+    from: { id: 22, first_name: 'User' },
+    entities: [{ type: 'url', offset: 6, length: 18 }]
+  }});
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(calls[0].method, 'deleteMessage');
+  assert.equal(calls[1].method, 'sendMessage');
+  assert.equal(moderation.getWarnings(-100, 22), 1);
+});
+
+test('anti-link allowlist permits configured domains and subdomains', async () => {
+  const calls = [];
+  const bot = new TelegramClient('123:test', { fetch: async (url, options) => {
+    calls.push(url.split('/').pop());
+    return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+  }});
+  bot.use(createModerationMiddleware({ antiLink: { allowlist: ['trusted.example'] } }));
+  bot.processUpdate({ update_id: 501, message: {
+    message_id: 11, text: 'https://docs.trusted.example/page',
+    chat: { id: -100, type: 'group' }, from: { id: 23 },
+    entities: [{ type: 'url', offset: 0, length: 33 }]
+  }});
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(calls, []);
+});
+
+test('anti-flood removes messages after the configured threshold', async () => {
+  const calls = [];
+  const bot = new TelegramClient('123:test', { fetch: async (url, options) => {
+    calls.push(url.split('/').pop());
+    return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+  }});
+  bot.use(createModerationMiddleware({ antiFlood: { limit: 2, windowMs: 5000 } }));
+  for (let id = 1; id <= 3; id++) {
+    bot.processUpdate({ update_id: 510 + id, message: {
+      message_id: id, text: 'hello ' + id, chat: { id: -100, type: 'supergroup' },
+      from: { id: 24 }
+    }});
+  }
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.deepEqual(calls, ['deleteMessage']);
+});
+
+test('AFK command names are escaped before building the matcher', async () => {
+  const sent = [];
+  const bot = new TelegramClient('123:test', { fetch: async (url, options) => {
+    sent.push(JSON.parse(options.body).text);
+    return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+  }});
+  bot.use(createModerationMiddleware({ afk: { command: 'a.fk' } }));
+  bot.processUpdate({ update_id: 520, message: {
+    message_id: 1, text: '/a.fk away', chat: { id: -100, type: 'group' },
+    from: { id: 25, first_name: 'User' }
+  }});
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.match(sent[0], /away/);
+});
