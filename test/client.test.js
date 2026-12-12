@@ -263,3 +263,44 @@ test('downloadFile uses injected fetch and returns downloaded bytes', async () =
   assert.equal(urls.length, 2);
   assert.ok(urls[1].endsWith('/file/bot123:test/documents/test.txt'));
 });
+
+
+test('middleware command handler creates context and replies to the source message', async () => {
+  const sent = [];
+  const bot = new TelegramClient('123:test', { fetch: async (url, options) => {
+    sent.push(JSON.parse(options.body));
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 9 } }), { status: 200 });
+  }});
+  bot.command('echo', ctx => ctx.reply(ctx.match));
+  bot.processUpdate({ update_id: 400, message: { message_id: 5, text: '/echo hello', chat: { id: 88 }, from: { id: 1 } } });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(sent[0].text, 'hello');
+  assert.equal(sent[0].chat_id, 88);
+  assert.equal(sent[0].reply_to_message_id, 5);
+});
+
+test('moderation middleware sends welcome and left notices', async () => {
+  const { createModerationMiddleware } = await import('../src/index.js');
+  const sent = [];
+  const bot = new TelegramClient('123:test', { fetch: async (url, options) => {
+    sent.push(JSON.parse(options.body));
+    return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), { status: 200 });
+  }});
+  bot.use(createModerationMiddleware({ welcome: true, left: true }));
+  bot.processUpdate({ update_id: 401, message: { message_id: 1, chat: { id: -100, title: 'Group' }, new_chat_members: [{ id: 7, first_name: 'Kai' }] } });
+  bot.processUpdate({ update_id: 402, message: { message_id: 2, chat: { id: -100, title: 'Group' }, left_chat_member: { id: 8, first_name: 'Lee' } } });
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.match(sent[0].text, /Welcome, Kai/);
+  assert.match(sent[1].text, /Goodbye, Lee/);
+});
+
+test('middleware failures are emitted as middleware.error', async () => {
+  const bot = new TelegramClient('123:test');
+  const failure = new Error('middleware failed');
+  let received;
+  bot.use(() => { throw failure; });
+  bot.on('middleware.error', error => { received = error; });
+  bot.processUpdate({ update_id: 403, message: { message_id: 1, chat: { id: 1 }, text: 'x' } });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(received, failure);
+});
