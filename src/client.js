@@ -174,7 +174,8 @@ export class TelegramClient extends EventEmitter {
           } catch (error) {
             if (!this.polling) break;
             this.emit('connection.update', { status: 'reconnecting', error });
-            this.emit('error', error);
+            if (this.listenerCount('error') > 0) this.emit('error', error);
+            else this.emit('polling.error', error);
             await new Promise(resolve => setTimeout(resolve, config.retryDelay));
           }
         }
