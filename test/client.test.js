@@ -173,3 +173,35 @@ test('polling emits connected only when the connection state changes', async () 
   await bot.startPolling();
   assert.deepEqual(statuses, ['connecting', 'connected', 'disconnected']);
 });
+
+test('bot command helpers map parameters to Bot API methods', async () => {
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, body: JSON.parse(options.body) });
+    return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+  };
+  const bot = new TelegramClient('123:test');
+  await bot.setMyCommands([{ command: 'start', description: 'Start' }], { language_code: 'en' });
+  await bot.deleteMyCommands({ language_code: 'en' });
+  assert.equal(requests[0].url.endsWith('/setMyCommands'), true);
+  assert.deepEqual(requests[0].body, { commands: [{ command: 'start', description: 'Start' }], language_code: 'en' });
+  assert.equal(requests[1].url.endsWith('/deleteMyCommands'), true);
+  assert.deepEqual(requests[1].body, { language_code: 'en' });
+});
+
+test('setMyCommands validates command list size and type', async () => {
+  const bot = new TelegramClient('123:test');
+  await assert.rejects(bot.setMyCommands('not-an-array'), TypeError);
+  await assert.rejects(bot.setMyCommands(Array(101).fill({})), TypeError);
+});
+
+test('inline query helper maps Telegram parameter names', async () => {
+  let body;
+  globalThis.fetch = async (url, options) => {
+    body = JSON.parse(options.body);
+    return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+  };
+  const bot = new TelegramClient('123:test');
+  await bot.answerInlineQuery('query-1', [], { cache_time: 10 });
+  assert.deepEqual(body, { inline_query_id: 'query-1', results: [], cache_time: 10 });
+});
