@@ -68,6 +68,21 @@ Other events:
 - `connection.update`: connecting, connected, reconnecting, disconnected
 - `error`: request or polling errors
 
+## Bot commands and profile
+
+```js
+await bot.setMyCommands([
+  { command: 'start', description: 'Start the bot' },
+  { command: 'help', description: 'Show help' }
+]);
+
+const commands = await bot.getMyCommands();
+await bot.setMyDescription('A bot powered by Jetavie Telegram');
+await bot.setChatMenuButton({ menu_button: { type: 'commands' } });
+```
+
+The client also includes helpers for command scopes/languages, bot name and descriptions, default administrator rights, inline query answers, Web App query answers, and current bot settings. New or less common Bot API methods remain accessible through `bot.call(method, payload)`.
+
 ## Sending messages
 
 ```js
