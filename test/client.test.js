@@ -335,9 +335,9 @@ test('anti-link allowlist permits configured domains and subdomains', async () =
   }});
   bot.use(createModerationMiddleware({ antiLink: { allowlist: ['trusted.example'] } }));
   bot.processUpdate({ update_id: 501, message: {
-    message_id: 11, text: 'https://docs.trusted.example/page',
+    message_id: 11, text: 'Docs: https://docs.trusted.example/page',
     chat: { id: -100, type: 'group' }, from: { id: 23 },
-    entities: [{ type: 'url', offset: 0, length: 33 }]
+    entities: [{ type: 'url', offset: 6, length: 33 }]
   }});
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.deepEqual(calls, []);
