@@ -182,10 +182,10 @@ export class TelegramClient extends EventEmitter {
             else this.emit('polling.error', error);
             await new Promise(resolve => {
               const timer = setTimeout(done, config.retryDelay);
-              function done() {
+              const done = () => {
                 this.abortController?.signal.removeEventListener('abort', stop);
                 resolve();
-              }
+              };
               const stop = () => {
                 clearTimeout(timer);
                 resolve();
