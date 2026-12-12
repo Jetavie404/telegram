@@ -288,9 +288,26 @@ export class TelegramClient extends EventEmitter {
       timeout: 25,
       retryDelay: 1_500,
       allowedUpdates: undefined,
+      limit: 100,
       ...this.options.polling,
       ...options
     };
+    if (!Number.isInteger(config.timeout) || config.timeout < 0 || config.timeout > 50) {
+      this.polling = false;
+      throw new RangeError('Polling timeout must be an integer between 0 and 50 seconds.');
+    }
+    if (!Number.isInteger(config.retryDelay) || config.retryDelay < 100) {
+      this.polling = false;
+      throw new RangeError('Polling retryDelay must be at least 100 milliseconds.');
+    }
+    if (!Number.isInteger(config.limit) || config.limit < 1 || config.limit > 100) {
+      this.polling = false;
+      throw new RangeError('Polling limit must be an integer between 1 and 100.');
+    }
+    if (config.allowedUpdates !== undefined && !Array.isArray(config.allowedUpdates)) {
+      this.polling = false;
+      throw new TypeError('Polling allowedUpdates must be an array of update type strings.');
+    }
 
     this.pollingTask = (async () => {
       this.emit('connection.update', { status: 'connecting' });
@@ -301,6 +318,7 @@ export class TelegramClient extends EventEmitter {
             const updates = await this.call('getUpdates', {
               offset: this.offset,
               timeout: config.timeout,
+              limit: config.limit,
               allowed_updates: config.allowedUpdates
             }, { timeout: (config.timeout + 10) * 1000, signal: this.abortController.signal });
 
@@ -312,6 +330,13 @@ export class TelegramClient extends EventEmitter {
             if (this.polling) this.emit('connection.update', { status: 'connected' });
           } catch (error) {
             if (!this.polling || error.name === 'AbortError') break;
+            const permanentApiError = error instanceof TelegramError
+              && ![420, 429].includes(error.code)
+              && error.code < 500;
+            if (permanentApiError) {
+              this.emit('polling.error', error);
+              break;
+            }
             this.emit('connection.update', { status: 'reconnecting', error });
             if (this.listenerCount('error') > 0) this.emit('error', error);
             else this.emit('polling.error', error);
