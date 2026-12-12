@@ -36,6 +36,7 @@ export class TelegramClient extends EventEmitter {
     this.abortController = null;
     this.recentUpdateIds = new Set();
     this.connectionStatus = 'disconnected';
+    this.middleware = [];
   }
 
   async call(method, payload = {}, options = {}) {
@@ -117,6 +118,35 @@ export class TelegramClient extends EventEmitter {
   }
   async answerWebAppQuery(webAppQueryId, result) { return this.call('answerWebAppQuery', { web_app_query_id: webAppQueryId, result }); }
   async setMySettings(settings = {}) { return this.call('setMySettings', settings); }
+
+  use(middleware) {
+    if (typeof middleware !== 'function') throw new TypeError('Middleware must be a function.');
+    this.middleware.push(middleware);
+    return this;
+  }
+
+  command(name, handler) {
+    if (typeof name !== 'string' || !/^[a-z0-9_]+$/i.test(name)) throw new TypeError('Invalid command name.');
+    if (typeof handler !== 'function') throw new TypeError('Command handler must be a function.');
+    return this.use(async (ctx, next) => {
+      if (ctx.updateType !== 'message' || !ctx.text) return next();
+      const match = ctx.text.match(new RegExp('^/(' + name + ')(?:@\\w+)?(?:\\s|$)', 'i'));
+      if (!match) return next();
+      ctx.match = ctx.text.slice(match[0].length).trim();
+      return handler(ctx, next);
+    });
+  }
+
+  onText(pattern, handler) {
+    if (!(pattern instanceof RegExp) || typeof handler !== 'function') throw new TypeError('onText requires a RegExp and a handler.');
+    return this.use((ctx, next) => {
+      if (ctx.updateType !== 'message' || !ctx.text) return next();
+      const match = ctx.text.match(pattern);
+      if (!match) return next();
+      ctx.match = match;
+      return handler(ctx, next);
+    });
+  }
 
   async getMe() {
     return this.call('getMe');
@@ -400,6 +430,10 @@ export class TelegramClient extends EventEmitter {
 
     this.emit('updates', update);
     this.#dispatchUpdate(update);
+    if (this.middleware.length) {
+      import('./middleware.js').then(({ createContext, composeMiddleware }) => composeMiddleware(this.middleware)(createContext(this, update)))
+        .catch(error => this.emit('middleware.error', error, update));
+    }
     return true;
   }
 
