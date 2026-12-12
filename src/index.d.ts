@@ -24,6 +24,27 @@ export class TelegramError extends Error {
 
 export class TelegramNetworkError extends Error {}
 
+export class InputFile {
+  constructor(data: Blob | Buffer | Uint8Array, options?: { filename?: string; contentType?: string });
+  readonly data: Blob | Buffer | Uint8Array;
+  readonly filename: string;
+  readonly contentType: string;
+  static fromBuffer(buffer: Buffer | Uint8Array, filename?: string, contentType?: string): InputFile;
+  static fromPath(path: string, options?: { filename?: string; contentType?: string }): Promise<InputFile>;
+  static fromBlob(blob: Blob, filename?: string): InputFile;
+}
+
+export interface WebhookHandlerOptions {
+  path?: string;
+  secretToken?: string;
+  maxBodyBytes?: number;
+}
+
+export function createWebhookHandler(
+  client: TelegramClient,
+  options?: WebhookHandlerOptions
+): (request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse) => Promise<void>;
+
 export class TelegramClient extends EventEmitter {
   constructor(token: string, options?: TelegramClientOptions);
   readonly token: string;
@@ -33,12 +54,12 @@ export class TelegramClient extends EventEmitter {
   getMe(): Promise<Record<string, unknown>>;
   getUpdates(payload?: Record<string, unknown>): Promise<Record<string, unknown>[]>;
   sendMessage(chatId: number | string, text: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
-  sendPhoto(chatId: number | string, photo: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
-  sendDocument(chatId: number | string, document: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
-  sendVideo(chatId: number | string, video: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
-  sendAudio(chatId: number | string, audio: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
-  sendAnimation(chatId: number | string, animation: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
-  sendVoice(chatId: number | string, voice: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  sendPhoto(chatId: number | string, photo: string | InputFile, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  sendDocument(chatId: number | string, document: string | InputFile, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  sendVideo(chatId: number | string, video: string | InputFile, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  sendAudio(chatId: number | string, audio: string | InputFile, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  sendAnimation(chatId: number | string, animation: string | InputFile, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  sendVoice(chatId: number | string, voice: string | InputFile, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
   sendLocation(chatId: number | string, latitude: number, longitude: number, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
   sendContact(chatId: number | string, phoneNumber: string, firstName: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
   sendVenue(chatId: number | string, latitude: number, longitude: number, title: string, address: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
@@ -50,6 +71,9 @@ export class TelegramClient extends EventEmitter {
   deleteMessage(chatId: number | string, messageId: number): Promise<boolean>;
   answerCallbackQuery(callbackQueryId: string, extra?: Record<string, unknown>): Promise<boolean>;
   getFile(fileId: string): Promise<Record<string, unknown>>;
+  getFileLink(fileId: string): Promise<string>;
+  downloadFile(fileId: string, options?: { signal?: AbortSignal; headers?: Record<string, string> }): Promise<Buffer>;
+  processUpdate(update: Record<string, unknown> & { update_id: number }): boolean;
   getChat(chatId: number | string): Promise<Record<string, unknown>>;
   getChatMember(chatId: number | string, userId: number): Promise<Record<string, unknown>>;
   getChatAdministrators(chatId: number | string): Promise<Record<string, unknown>[]>;
