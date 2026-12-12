@@ -91,15 +91,22 @@ await bot.sendMessage(chatId, 'Hello!', {
 - `sendAnimation(chatId, animation, extra)`
 - `sendVoice(chatId, voice, extra)`
 - `sendLocation(chatId, latitude, longitude, extra)`
+- `sendContact(chatId, phoneNumber, firstName, extra)`
+- `sendVenue(chatId, latitude, longitude, title, address, extra)`
+- `sendPoll(chatId, question, options, extra)`
 - `sendChatAction(chatId, action, extra)`
+- `forwardMessage(chatId, fromChatId, messageId, extra)`
+- `copyMessage(chatId, fromChatId, messageId, extra)`
+- `getChat(chatId)`, `getChatMember(chatId, userId)`, `getChatAdministrators(chatId)`
+- `pinChatMessage(chatId, messageId, extra)`, `unpinChatMessage(chatId, messageId, extra)`
 - `editMessageText(text, extra)`
 - `deleteMessage(chatId, messageId)`
 - `answerCallbackQuery(callbackQueryId, extra)`
 - `getMe()`, `getFile(fileId)`
-- `setWebhook(url, extra)`, `deleteWebhook(extra)`
+- `setWebhook(url, extra)`, `deleteWebhook(extra)`, `getWebhookInfo()`
 - `call(method, payload)` for other Bot API methods
 
-Stop long polling with `await bot.stopPolling()`.
+Stop long polling with `await bot.stopPolling()`. `startPolling()` runs until stopped, so normally call it at the end of your app entry point. Long polling and webhooks are mutually exclusive on Telegram: remove an active webhook with `deleteWebhook()` before starting polling. See the [official Bot API documentation](https://core.telegram.org/bots/api#getting-updates).
 
 ## Development status
 
@@ -108,12 +115,15 @@ Stop long polling with `await bot.stopPolling()`.
 | ESM package foundation | Implemented |
 | Telegram API request client | Implemented |
 | Long polling | Initial implementation |
-| Update event dispatch | Initial implementation |
+| Update event dispatch | Initial implementation (unknown/new update types are forwarded too) |
+| TypeScript declarations | Initial implementation |
+| Automated unit tests | Initial implementation |
 | Common message helpers | Implemented |
 | Webhook receiver | Planned |
 | File/stream uploads | Planned |
-| TypeScript declarations | Planned |
-| Automated integration tests | Planned |
+| Webhook receiver | Planned |
+| File/stream uploads | Planned |
+| Integration tests against Telegram | Planned |
 
 ## License
 
