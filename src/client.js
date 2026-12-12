@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { TelegramError, TelegramNetworkError } from './errors.js';
+import { InputFile, buildRequestBody } from './input-file.js';
 
 const API_BASE = 'https://api.telegram.org';
 
@@ -21,6 +22,7 @@ export class TelegramClient extends EventEmitter {
     this.polling = false;
     this.pollingTask = null;
     this.abortController = null;
+    this.recentUpdateIds = new Set();
   }
 
   async call(method, payload = {}, options = {}) {
@@ -32,10 +34,14 @@ export class TelegramClient extends EventEmitter {
     const timeout = setTimeout(() => controller.abort(), options.timeout ?? this.options.timeout);
 
     try {
+      const requestBody = await buildRequestBody(payload);
+      const headers = requestBody instanceof FormData
+        ? undefined
+        : { 'content-type': 'application/json' };
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
+        headers,
+        body: requestBody,
         signal: controller.signal
       });
 
@@ -190,6 +196,41 @@ export class TelegramClient extends EventEmitter {
     return this.call('getFile', { file_id: fileId });
   }
 
+  async getFileLink(fileId) {
+    const file = await this.getFile(fileId);
+    if (!file.file_path) throw new TelegramError('Telegram did not return a file_path.');
+    return `${this.options.apiRoot.replace(/\\/$/, '')}/file/bot${this.token}/${file.file_path}`;
+  }
+
+  async downloadFile(fileId, options = {}) {
+    const url = await this.getFileLink(fileId);
+    const response = await fetch(url, {
+      signal: options.signal,
+      headers: options.headers
+    });
+    if (!response.ok) {
+      throw new TelegramNetworkError(`File download failed with HTTP ${response.status}.`);
+    }
+    return Buffer.from(await response.arrayBuffer());
+  }
+
+  processUpdate(update) {
+    if (!update || !Number.isInteger(update.update_id)) {
+      throw new TypeError('A valid Telegram Update object is required.');
+    }
+    if (this.recentUpdateIds.has(update.update_id)) return false;
+
+    this.recentUpdateIds.add(update.update_id);
+    if (this.recentUpdateIds.size > 2_048) {
+      const oldest = this.recentUpdateIds.values().next().value;
+      this.recentUpdateIds.delete(oldest);
+    }
+
+    this.emit('updates', update);
+    this.#dispatchUpdate(update);
+    return true;
+  }
+
   async getWebhookInfo() {
     return this.call('getWebhookInfo');
   }
@@ -228,9 +269,8 @@ export class TelegramClient extends EventEmitter {
             }, { timeout: (config.timeout + 10) * 1000, signal: this.abortController.signal });
 
             for (const update of updates) {
-              this.offset = update.update_id + 1;
-              this.emit('updates', update);
-              this.#dispatchUpdate(update);
+              this.processUpdate(update);
+              this.offset = Math.max(this.offset, update.update_id + 1);
             }
 
             if (this.polling) this.emit('connection.update', { status: 'connected' });
@@ -239,8 +279,12 @@ export class TelegramClient extends EventEmitter {
             this.emit('connection.update', { status: 'reconnecting', error });
             if (this.listenerCount('error') > 0) this.emit('error', error);
             else this.emit('polling.error', error);
+            const retryAfter = error instanceof TelegramError
+              ? error.parameters?.retry_after
+              : undefined;
+            const delay = Math.max(config.retryDelay, Number(retryAfter ?? 0) * 1000);
             await new Promise(resolve => {
-              const timer = setTimeout(done, config.retryDelay);
+              const timer = setTimeout(done, delay);
               const done = () => {
                 this.abortController?.signal.removeEventListener('abort', stop);
                 resolve();
