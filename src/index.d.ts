@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 export interface TelegramClientOptions {
   apiRoot?: string;
   timeout?: number;
+  fetch?: typeof fetch;
   polling?: {
     timeout?: number;
     retryDelay?: number;
