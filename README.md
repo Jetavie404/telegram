@@ -45,6 +45,25 @@ await bot.startPolling();
 
 Never commit your bot token or share it publicly. The library uses Node.js built-in `fetch`, `FormData`, and `Blob`; no runtime dependencies are required.
 
+## Run the example test bot
+
+The repository includes a small bot to test the library against Telegram's real Bot API.
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
+2. Clone this repository and install no extra dependencies (Node.js 20+ is required).
+3. Copy `examples/config.example.js` to `examples/config.js`, then paste your token into the copied file.
+4. Run:
+
+```bash
+node examples/bot.js
+```
+
+5. Open your bot in Telegram and send `/start`.
+
+Available commands: `/start`, `/help`, `/ping`, `/id`, `/info`, `/button`, and `/echo teks`. The example also tests inline-keyboard callback queries, polling events, and graceful shutdown with Ctrl+C.
+
+Keep `examples/config.js` private. The file is ignored by Git so your bot token is not accidentally committed.
+
 ## Client options
 
 ```js
