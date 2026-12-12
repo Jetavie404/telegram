@@ -138,3 +138,38 @@ test('polling rejects invalid configuration before making requests', async () =>
   await assert.rejects(bot.startPolling({ timeout: 99 }), RangeError);
   assert.equal(bot.polling, false);
 });
+
+
+test('sendPhoto accepts a Buffer and builds multipart upload automatically', async () => {
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 12 } }), { status: 200 });
+  };
+
+  const bot = new TelegramClient('123:test');
+  await bot.sendPhoto(42, Buffer.from('fake-image-bytes'));
+
+  assert.ok(request.options.body instanceof FormData);
+  assert.equal(request.options.body.get('photo'), 'attach://file0');
+  assert.equal(await request.options.body.get('file0').text(), 'fake-image-bytes');
+});
+
+test('polling emits connected only when the connection state changes', async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    ok: true,
+    result: []
+  }), { status: 200 });
+
+  const bot = new TelegramClient('123:test', {
+    polling: { timeout: 0, retryDelay: 100 }
+  });
+  const statuses = [];
+  bot.on('connection.update', ({ status }) => {
+    statuses.push(status);
+    if (status === 'connected') void bot.stopPolling();
+  });
+
+  await bot.startPolling();
+  assert.deepEqual(statuses, ['connecting', 'connected', 'disconnected']);
+});
