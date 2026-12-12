@@ -97,6 +97,14 @@ const document = InputFile.fromBuffer(
   'text/plain'
 );
 await bot.sendDocument(chatId, document);
+
+// Buffers and Blobs can also be passed directly. InputFile is recommended
+// when you need to control the filename and MIME type.
+await bot.sendPhoto(chatId, InputFile.fromBuffer(
+  await (await import('node:fs/promises')).readFile('./assets/photo.jpg'),
+  'photo.jpg',
+  'image/jpeg'
+));
 ```
 
 You can also use `InputFile.fromBlob(blob, 'image.png')`. To download a Telegram file, use `await bot.downloadFile(fileId)` (returns a Buffer) or `await bot.getFileLink(fileId)`.
@@ -132,7 +140,9 @@ Use HTTPS for the public webhook endpoint. Do not run long polling and webhooks 
 - `sendAnimation(chatId, animation, extra)`
 - `sendVoice(chatId, voice, extra)`
 - `sendVideoNote(chatId, videoNote, extra)`, `sendSticker(chatId, sticker, extra)`
-- `sendMediaGroup(chatId, media, extra)` (2–10 media items)
+- `sendMediaGroup(chatId, media, extra)` (2–10 media items; supports attach:// uploads)
+- `sendDice(chatId, extra)`, `stopPoll(chatId, messageId, extra)`
+- `editMessageMedia(media, extra)`, `setMessageReaction(chatId, messageId, reaction, extra)`
 - `sendLocation(chatId, latitude, longitude, extra)`
 - `sendContact(chatId, phoneNumber, firstName, extra)`
 - `sendVenue(chatId, latitude, longitude, title, address, extra)`
@@ -158,13 +168,13 @@ Stop long polling with `await bot.stopPolling()`. `startPolling()` runs until st
 | --- | --- |
 | ESM package foundation | Implemented |
 | Telegram API request client | Implemented |
-| Long polling | Initial implementation |
+| Long polling | Implemented with reconnect handling and state-change events |
 | Update event dispatch | Initial implementation (forwards new update types too) |
 | Common message and chat helpers | Implemented |
 | TypeScript declarations | Initial implementation |
 | Automated unit tests | Initial implementation |
 | Webhook handler | Initial implementation |
-| Multipart file uploads (path, Buffer, Blob) | Initial implementation |
+| Multipart file uploads (path, Buffer, Blob, including media groups) | Implemented |
 | File downloads | Initial implementation |
 | Integration tests against Telegram | Planned |
 
