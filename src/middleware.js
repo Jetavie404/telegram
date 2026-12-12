@@ -42,7 +42,7 @@ function getLinks(message, text) {
 function isAllowedLink(link, allowlist = []) {
   let host;
   try {
-    host = new URL(link.startsWith('www.') ? 'https://' + link : link).hostname.toLowerCase();
+    host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(link) ? link : 'https://' + link.replace(/^\/\//, '')).hostname.toLowerCase();
   } catch {
     return false;
   }
