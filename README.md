@@ -43,7 +43,7 @@ bot.on('error', (error) => {
 await bot.startPolling();
 ```
 
-Never commit your bot token or share it publicly.
+Never commit your bot token or share it publicly. The library uses Node.js built-in `fetch`, `FormData`, and `Blob`; no runtime dependencies are required.
 
 ## Client options
 
@@ -80,6 +80,47 @@ await bot.sendMessage(chatId, 'Hello!', {
   }
 });
 ```
+
+## File uploads
+
+Use `InputFile` for local files, buffers, or blobs. Telegram's Bot API requires multipart/form-data for new file uploads.
+
+```js
+import { InputFile } from '@jetavie/telegram';
+
+const photo = await InputFile.fromPath('./assets/photo.jpg');
+await bot.sendPhoto(chatId, photo, { caption: 'Uploaded from disk' });
+
+const document = InputFile.fromBuffer(
+  Buffer.from('Hello Telegram'),
+  'hello.txt',
+  'text/plain'
+);
+await bot.sendDocument(chatId, document);
+```
+
+You can also use `InputFile.fromBlob(blob, 'image.png')`. To download a Telegram file, use `await bot.downloadFile(fileId)` (returns a Buffer) or `await bot.getFileLink(fileId)`.
+
+## Webhooks
+
+`createWebhookHandler` creates a secure handler compatible with Node.js HTTP servers and frameworks that expose Node request/response objects.
+
+```js
+import { createServer } from 'node:http';
+import { createWebhookHandler } from '@jetavie/telegram';
+
+const handler = createWebhookHandler(bot, {
+  path: '/telegram',
+  secretToken: process.env.TELEGRAM_WEBHOOK_SECRET
+});
+
+createServer(handler).listen(3000);
+await bot.setWebhook('https://your-domain.example/telegram', {
+  secret_token: process.env.TELEGRAM_WEBHOOK_SECRET
+});
+```
+
+Use HTTPS for the public webhook endpoint. Do not run long polling and webhooks at the same time. The handler checks the secret header, request method, content type, URL path, and body size.
 
 ## Helpers
 
@@ -119,8 +160,9 @@ Stop long polling with `await bot.stopPolling()`. `startPolling()` runs until st
 | Common message and chat helpers | Implemented |
 | TypeScript declarations | Initial implementation |
 | Automated unit tests | Initial implementation |
-| Webhook receiver | Planned |
-| File/stream uploads | Planned |
+| Webhook handler | Initial implementation |
+| Multipart file uploads (path, Buffer, Blob) | Initial implementation |
+| File downloads | Initial implementation |
 | Integration tests against Telegram | Planned |
 
 ## License
