@@ -245,3 +245,21 @@ test('chat administration helpers map Bot API parameter names', async () => {
     { method: 'createChatInviteLink', body: { chat_id: -1001, member_limit: 5 } }
   ]);
 });
+
+
+test('downloadFile uses injected fetch and returns downloaded bytes', async () => {
+  const urls = [];
+  const bot = new TelegramClient('123:test', {
+    fetch: async (url) => {
+      urls.push(String(url));
+      if (String(url).endsWith('/getFile')) {
+        return new Response(JSON.stringify({ ok: true, result: { file_path: 'documents/test.txt' } }), { status: 200 });
+      }
+      return new Response('downloaded-data', { status: 200 });
+    }
+  });
+  const data = await bot.downloadFile('file-id');
+  assert.equal(data.toString(), 'downloaded-data');
+  assert.equal(urls.length, 2);
+  assert.ok(urls[1].endsWith('/file/bot123:test/documents/test.txt'));
+});
