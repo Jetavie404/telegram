@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TelegramClient, TelegramError, TelegramNetworkError, makeTelegramBot } from '../src/index.js';
+import { TelegramClient, TelegramError, TelegramNetworkError, makeTelegramBot, createModerationMiddleware } from '../src/index.js';
 
 const originalFetch = globalThis.fetch;
 
