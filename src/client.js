@@ -81,6 +81,31 @@ export class TelegramClient extends EventEmitter {
     this.emit('connection.update', error ? { status, error } : { status });
   }
 
+  async logOut() { return this.call('logOut'); }
+  async close() { return this.call('close'); }
+  async setMyCommands(commands, extra = {}) {
+    if (!Array.isArray(commands) || commands.length > 100) throw new TypeError('commands must be an array containing at most 100 items.');
+    return this.call('setMyCommands', { commands, ...extra });
+  }
+  async getMyCommands(extra = {}) { return this.call('getMyCommands', extra); }
+  async deleteMyCommands(extra = {}) { return this.call('deleteMyCommands', extra); }
+  async setMyName(name, extra = {}) { return this.call('setMyName', { name, ...extra }); }
+  async getMyName(extra = {}) { return this.call('getMyName', extra); }
+  async setMyDescription(description, extra = {}) { return this.call('setMyDescription', { description, ...extra }); }
+  async getMyDescription(extra = {}) { return this.call('getMyDescription', extra); }
+  async setMyShortDescription(shortDescription, extra = {}) { return this.call('setMyShortDescription', { short_description: shortDescription, ...extra }); }
+  async getMyShortDescription(extra = {}) { return this.call('getMyShortDescription', extra); }
+  async setChatMenuButton(extra = {}) { return this.call('setChatMenuButton', extra); }
+  async getChatMenuButton(extra = {}) { return this.call('getChatMenuButton', extra); }
+  async setMyDefaultAdministratorRights(extra = {}) { return this.call('setMyDefaultAdministratorRights', extra); }
+  async getMyDefaultAdministratorRights(extra = {}) { return this.call('getMyDefaultAdministratorRights', extra); }
+  async answerInlineQuery(inlineQueryId, results, extra = {}) {
+    if (!Array.isArray(results)) throw new TypeError('Inline query results must be an array.');
+    return this.call('answerInlineQuery', { inline_query_id: inlineQueryId, results, ...extra });
+  }
+  async answerWebAppQuery(webAppQueryId, result) { return this.call('answerWebAppQuery', { web_app_query_id: webAppQueryId, result }); }
+  async setMySettings(settings = {}) { return this.call('setMySettings', settings); }
+
   async getMe() {
     return this.call('getMe');
   }
