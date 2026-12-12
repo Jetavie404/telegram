@@ -205,3 +205,43 @@ test('inline query helper maps Telegram parameter names', async () => {
   await bot.answerInlineQuery('query-1', [], { cache_time: 10 });
   assert.deepEqual(body, { inline_query_id: 'query-1', results: [], cache_time: 10 });
 });
+
+
+test('constructor preserves normalized options and accepts an injected fetch', async () => {
+  let called = false;
+  const bot = new TelegramClient('123:test', {
+    apiRoot: 'https://example.test/',
+    timeout: 5000,
+    fetch: async () => {
+      called = true;
+      return new Response(JSON.stringify({ ok: true, result: { id: 1 } }), { status: 200 });
+    }
+  });
+  await bot.getMe();
+  assert.equal(bot.options.apiRoot, 'https://example.test');
+  assert.equal(bot.options.timeout, 5000);
+  assert.equal(called, true);
+});
+
+test('constructor rejects invalid timeout, apiRoot and fetch options', () => {
+  assert.throws(() => new TelegramClient('123:test', { timeout: 0 }), RangeError);
+  assert.throws(() => new TelegramClient('123:test', { apiRoot: 'file:///tmp' }), TypeError);
+  assert.throws(() => new TelegramClient('123:test', { fetch: true }), TypeError);
+});
+
+test('chat administration helpers map Bot API parameter names', async () => {
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ method: url.split('/').pop(), body: JSON.parse(options.body) });
+    return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+  };
+  const bot = new TelegramClient('123:test');
+  await bot.banChatMember(-1001, 42, { revoke_messages: true });
+  await bot.restrictChatMember(-1001, 42, { can_send_messages: false });
+  await bot.createChatInviteLink(-1001, { member_limit: 5 });
+  assert.deepEqual(requests, [
+    { method: 'banChatMember', body: { chat_id: -1001, user_id: 42, revoke_messages: true } },
+    { method: 'restrictChatMember', body: { chat_id: -1001, user_id: 42, permissions: { can_send_messages: false } } },
+    { method: 'createChatInviteLink', body: { chat_id: -1001, member_limit: 5 } }
+  ]);
+});
