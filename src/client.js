@@ -113,6 +113,22 @@ export class TelegramClient extends EventEmitter {
     return this.call('sendVoice', { chat_id: chatId, voice, ...extra });
   }
 
+  async sendVideoNote(chatId, videoNote, extra = {}) {
+    return this.call('sendVideoNote', { chat_id: chatId, video_note: videoNote, ...extra });
+  }
+
+  async sendSticker(chatId, sticker, extra = {}) {
+    return this.call('sendSticker', { chat_id: chatId, sticker, ...extra });
+  }
+
+  async sendMediaGroup(chatId, media, extra = {}) {
+    if (!Array.isArray(media) || media.length < 2 || media.length > 10) {
+      throw new TypeError('A media group must contain between 2 and 10 items.');
+    }
+    return this.call('sendMediaGroup', { chat_id: chatId, media, ...extra });
+  }
+
+
   async sendLocation(chatId, latitude, longitude, extra = {}) {
     return this.call('sendLocation', {
       chat_id: chatId, latitude, longitude, ...extra
@@ -176,6 +192,26 @@ export class TelegramClient extends EventEmitter {
     return this.call('unpinChatMessage', {
       chat_id: chatId, message_id: messageId, ...extra
     });
+  }
+
+  async editMessageCaption(extra = {}) {
+    return this.call('editMessageCaption', extra);
+  }
+
+  async editMessageReplyMarkup(extra = {}) {
+    return this.call('editMessageReplyMarkup', extra);
+  }
+
+  async getChatMemberCount(chatId) {
+    return this.call('getChatMemberCount', { chat_id: chatId });
+  }
+
+  async getUserProfilePhotos(userId, extra = {}) {
+    return this.call('getUserProfilePhotos', { user_id: userId, ...extra });
+  }
+
+  async leaveChat(chatId) {
+    return this.call('leaveChat', { chat_id: chatId });
   }
 
   async editMessageText(text, extra = {}) {
