@@ -1,5 +1,14 @@
 import { readFile } from 'node:fs/promises';
-import { basename } from 'node:path';
+import { basename, extname } from 'node:path';
+
+const MIME_TYPES = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+  '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp',
+  '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav', '.pdf': 'application/pdf', '.txt': 'text/plain',
+  '.json': 'application/json', '.zip': 'application/zip'
+};
 
 export class InputFile {
   constructor(data, options = {}) {
@@ -19,7 +28,7 @@ export class InputFile {
     const data = await readFile(path);
     return new InputFile(data, {
       filename: options.filename ?? basename(path),
-      contentType: options.contentType
+      contentType: options.contentType ?? MIME_TYPES[extname(options.filename ?? path).toLowerCase()]
     });
   }
 
@@ -33,9 +42,19 @@ export async function buildRequestBody(payload) {
   let index = 0;
 
   const replaceFiles = value => {
-    if (value instanceof InputFile) {
+    if (
+      value instanceof InputFile ||
+      value instanceof Blob ||
+      Buffer.isBuffer(value) ||
+      value instanceof Uint8Array
+    ) {
+      const file = value instanceof InputFile
+        ? value
+        : new InputFile(value, {
+            filename: value instanceof Blob ? 'upload.bin' : 'upload.bin'
+          });
       const name = `file${index++}`;
-      files.push({ name, file: value });
+      files.push({ name, file });
       return `attach://${name}`;
     }
     if (Array.isArray(value)) return value.map(replaceFiles);
