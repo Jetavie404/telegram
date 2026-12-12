@@ -1,5 +1,17 @@
 const DEFAULT_WELCOME = 'Welcome, {first_name}! 👋';
 const DEFAULT_LEFT = 'Goodbye, {first_name}.';
+const RESTRICTED_PERMISSIONS = {
+  can_send_messages: false,
+  can_send_audios: false,
+  can_send_documents: false,
+  can_send_photos: false,
+  can_send_videos: false,
+  can_send_video_notes: false,
+  can_send_voice_notes: false,
+  can_send_polls: false,
+  can_send_other_messages: false,
+  can_add_web_page_previews: false
+};
 
 function format(template, user, chat) {
   if (typeof template === 'function') return template(user, chat);
@@ -7,13 +19,43 @@ function format(template, user, chat) {
     .replaceAll('{last_name}', user.last_name ?? '')
     .replaceAll('{username}', user.username ? '@' + user.username : '')
     .replaceAll('{user_id}', String(user.id ?? ''))
-    .replaceAll('{chat_title}', chat.title ?? '');
+    .replaceAll('{chat_title}', chat?.title ?? '');
+}
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function getLinks(message, text) {
+  const links = [];
+  for (const entity of message.entities ?? message.caption_entities ?? []) {
+    if (entity.type === 'url' || entity.type === 'text_link') {
+      links.push(entity.type === 'text_link'
+        ? entity.url
+        : text.slice(entity.offset, entity.offset + entity.length));
+    }
+  }
+  if (/https?:\/\/|www\.|t\.me\//i.test(text)) links.push(text);
+  return [...new Set(links)];
+}
+
+function isAllowedLink(link, allowlist = []) {
+  let host;
+  try {
+    host = new URL(link.startsWith('www.') ? 'https://' + link : link).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return allowlist.some(item => {
+    const domain = String(item).toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+    return host === domain || host.endsWith('.' + domain);
+  });
 }
 
 export function createContext(bot, update) {
   const updateType = Object.keys(update).find(key => key !== 'update_id');
   const payload = updateType ? update[updateType] : undefined;
-  const message = payload && (payload.message_id ? payload : payload.message ?? payload.edited_message);
+  const message = payload && (payload.message_id ? payload : payload.message ?? payload.edited_message ?? payload.channel_post);
   const callbackQuery = update.callback_query;
   const chat = message?.chat ?? callbackQuery?.message?.chat ?? payload?.chat;
   const from = message?.from ?? callbackQuery?.from ?? payload?.from;
@@ -63,16 +105,56 @@ export function composeMiddleware(middleware) {
   };
 }
 
+/**
+ * Opt-in group automation. Anti-link, anti-flood and warning enforcement are
+ * disabled unless explicitly configured. Warning and flood state is in-memory.
+ */
 export function createModerationMiddleware(options = {}) {
   const welcome = options.welcome ?? false;
   const left = options.left ?? false;
   const afk = options.afk ?? false;
   const afkUsers = new Map();
-  const command = typeof afk === 'object' ? (afk.command ?? 'afk') : 'afk';
+  const warnings = new Map();
+  const flood = new Map();
+  const afkCommand = typeof afk === 'object' ? (afk.command ?? 'afk') : 'afk';
+  const afkMatcher = new RegExp('^\\/(' + escapeRegExp(afkCommand) + ')(?:@\\w+)?(?:\\s|$)', 'i');
+  const skipUsers = new Set((options.ignoreUsers ?? []).map(String));
 
-  return async function moderationMiddleware(ctx, next) {
+  async function shouldSkip(ctx, config) {
+    if (!ctx.from || skipUsers.has(String(ctx.from.id))) return true;
+    if (!config?.skipAdmins) return false;
+    try {
+      const member = await ctx.getChatMember(ctx.from.id);
+      return ['creator', 'administrator'].includes(member.status);
+    } catch (error) {
+      // Fail closed for moderation: if admin status cannot be checked, do not act.
+      return true;
+    }
+  }
+
+  async function warn(ctx, config, reason) {
+    const key = String(ctx.chat.id) + ':' + String(ctx.from.id);
+    const count = (warnings.get(key) ?? 0) + 1;
+    warnings.set(key, count);
+    const limit = Math.max(1, Number(config.warningLimit ?? 3));
+    await ctx.reply((config.warningMessage ?? '⚠️ Warning {count}/{limit}: {reason}')
+      .replaceAll('{count}', String(count))
+      .replaceAll('{limit}', String(limit))
+      .replaceAll('{reason}', reason));
+    if (count >= limit && config.muteDuration > 0) {
+      await ctx.restrict(ctx.from.id, RESTRICTED_PERMISSIONS, {
+        until_date: Math.floor(Date.now() / 1000) + Math.floor(config.muteDuration)
+      });
+      warnings.delete(key);
+      if (config.muteMessage !== false) await ctx.reply(config.muteMessage ?? '🔇 User has been muted after reaching the warning limit.');
+    }
+    return count;
+  }
+
+  const middleware = async function moderationMiddleware(ctx, next) {
     const chatId = ctx.chat?.id;
     const message = ctx.message;
+    const isGroup = ctx.chat && ['group', 'supergroup'].includes(ctx.chat.type);
 
     if (welcome && ctx.updateType === 'message' && Array.isArray(message?.new_chat_members)) {
       for (const user of message.new_chat_members) {
@@ -94,27 +176,22 @@ export function createModerationMiddleware(options = {}) {
     if (afk && chatId && message && ctx.from) {
       const key = id => String(chatId) + ':' + String(id);
       const text = ctx.text.trim();
-      const matcher = new RegExp('^/(?:' + command + ')(?:@\\w+)?(?:\\s|$)', 'i');
-
-      if (matcher.test(text)) {
-        const reason = text.replace(matcher, '').trim();
+      if (afkMatcher.test(text)) {
+        const reason = text.replace(afkMatcher, '').trim();
         afkUsers.set(key(ctx.from.id), { user: ctx.from, reason, since: Date.now() });
         await ctx.reply(reason
           ? '💤 ' + (ctx.from.first_name ?? 'User') + ' is now AFK: ' + reason
           : '💤 ' + (ctx.from.first_name ?? 'User') + ' is now AFK.');
         return;
       }
-
       if (afkUsers.has(key(ctx.from.id))) {
         afkUsers.delete(key(ctx.from.id));
         await ctx.reply('👋 Welcome back, ' + (ctx.from.first_name ?? 'there') + '! Your AFK status has been cleared.');
       }
-
       const mentioned = new Set((message.entities ?? [])
         .filter(entity => entity.type === 'text_mention' && entity.user)
         .map(entity => entity.user.id));
       if (message.reply_to_message?.from) mentioned.add(message.reply_to_message.from.id);
-
       for (const userId of mentioned) {
         const entry = afkUsers.get(key(userId));
         if (!entry) continue;
@@ -124,6 +201,49 @@ export function createModerationMiddleware(options = {}) {
       }
     }
 
+    if (isGroup && message && ctx.from && !message.from?.is_bot) {
+      const linkConfig = options.antiLink;
+      if (linkConfig) {
+        const config = linkConfig === true ? {} : linkConfig;
+        if (!(await shouldSkip(ctx, config))) {
+          const links = getLinks(message, ctx.text);
+          const disallowed = links.some(link => !isAllowedLink(link, config.allowlist ?? []));
+          if (disallowed) {
+            if (config.deleteMessage !== false) await ctx.deleteMessage();
+            if (config.warn !== false) await warn(ctx, config, 'Links are not allowed.');
+            if (config.stop !== false) return;
+          }
+        }
+      }
+
+      const floodConfig = options.antiFlood;
+      if (floodConfig) {
+        const config = floodConfig === true ? {} : floodConfig;
+        if (!(await shouldSkip(ctx, config))) {
+          const key = String(chatId) + ':' + String(ctx.from.id);
+          const now = Date.now();
+          const windowMs = Math.max(1000, Number(config.windowMs ?? 5000));
+          const limit = Math.max(2, Number(config.limit ?? 5));
+          const timestamps = (flood.get(key) ?? []).filter(time => now - time < windowMs);
+          timestamps.push(now);
+          flood.set(key, timestamps);
+          if (timestamps.length > limit) {
+            if (config.deleteMessage !== false) await ctx.deleteMessage();
+            if (config.muteDuration > 0) {
+              await ctx.restrict(ctx.from.id, RESTRICTED_PERMISSIONS, {
+                until_date: Math.floor(now / 1000) + Math.floor(config.muteDuration)
+              });
+            }
+            if (config.stop !== false) return;
+          }
+        }
+      }
+    }
+
     return next();
   };
+
+  middleware.getWarnings = (chatId, userId) => warnings.get(String(chatId) + ':' + String(userId)) ?? 0;
+  middleware.resetWarnings = (chatId, userId) => warnings.delete(String(chatId) + ':' + String(userId));
+  return middleware;
 }
