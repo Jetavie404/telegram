@@ -126,3 +126,15 @@ test('webhook handler validates secret and dispatches valid updates', async () =
   assert.equal(accepted.statusCode, 200);
   assert.equal(received, 1);
 });
+
+
+test('sendMediaGroup validates Telegram media group size', async () => {
+  const bot = new TelegramClient('123:test');
+  await assert.rejects(bot.sendMediaGroup(42, [{ type: 'photo', media: 'file-id' }]), TypeError);
+});
+
+test('polling rejects invalid configuration before making requests', async () => {
+  const bot = new TelegramClient('123:test');
+  await assert.rejects(bot.startPolling({ timeout: 99 }), RangeError);
+  assert.equal(bot.polling, false);
+});
