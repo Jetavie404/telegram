@@ -131,6 +131,8 @@ Use HTTPS for the public webhook endpoint. Do not run long polling and webhooks 
 - `sendAudio(chatId, audio, extra)`
 - `sendAnimation(chatId, animation, extra)`
 - `sendVoice(chatId, voice, extra)`
+- `sendVideoNote(chatId, videoNote, extra)`, `sendSticker(chatId, sticker, extra)`
+- `sendMediaGroup(chatId, media, extra)` (2–10 media items)
 - `sendLocation(chatId, latitude, longitude, extra)`
 - `sendContact(chatId, phoneNumber, firstName, extra)`
 - `sendVenue(chatId, latitude, longitude, title, address, extra)`
@@ -140,7 +142,8 @@ Use HTTPS for the public webhook endpoint. Do not run long polling and webhooks 
 - `copyMessage(chatId, fromChatId, messageId, extra)`
 - `getChat(chatId)`, `getChatMember(chatId, userId)`, `getChatAdministrators(chatId)`
 - `pinChatMessage(chatId, messageId, extra)`, `unpinChatMessage(chatId, messageId, extra)`
-- `editMessageText(text, extra)`
+- `editMessageText(text, extra)`, `editMessageCaption(extra)`, `editMessageReplyMarkup(extra)`
+- `getChatMemberCount(chatId)`, `getUserProfilePhotos(userId, extra)`, `leaveChat(chatId)`
 - `deleteMessage(chatId, messageId)`
 - `answerCallbackQuery(callbackQueryId, extra)`
 - `getMe()`, `getFile(fileId)`
