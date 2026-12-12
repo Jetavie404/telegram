@@ -5,7 +5,10 @@
   "type": "module",
   "main": "./src/index.js",
   "exports": {
-    ".": "./src/index.js"
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
   },
   "files": [
     "src",
@@ -34,5 +37,6 @@
   "bugs": {
     "url": "https://github.com/Jetavie404/telegram/issues"
   },
-  "homepage": "https://github.com/Jetavie404/telegram#readme"
+  "homepage": "https://github.com/Jetavie404/telegram#readme",
+  "types": "./src/index.d.ts"
 }
