@@ -12,11 +12,23 @@ export class TelegramClient extends EventEmitter {
     }
 
     this.token = token;
+    const apiRoot = options.apiRoot ?? API_BASE;
+    if (typeof apiRoot !== 'string' || !/^https?:\/\//i.test(apiRoot)) {
+      throw new TypeError('apiRoot must be a valid HTTP(S) URL.');
+    }
+    const timeout = options.timeout ?? 30_000;
+    if (!Number.isInteger(timeout) || timeout < 1) {
+      throw new RangeError('timeout must be a positive integer in milliseconds.');
+    }
+    if (options.fetch !== undefined && typeof options.fetch !== 'function') {
+      throw new TypeError('fetch must be a function.');
+    }
+    this.fetch = options.fetch ?? globalThis.fetch;
     this.options = {
-      apiRoot: (options.apiRoot ?? API_BASE).replace(/\/$/, ''),
-      timeout: options.timeout ?? 30_000,
-      polling: options.polling ?? {},
-      ...options
+      ...options,
+      apiRoot: apiRoot.replace(/\/$/, ''),
+      timeout,
+      polling: options.polling ?? {}
     };
     this.offset = 0;
     this.polling = false;
@@ -39,7 +51,7 @@ export class TelegramClient extends EventEmitter {
       const headers = requestBody instanceof FormData
         ? undefined
         : { 'content-type': 'application/json' };
-      const response = await fetch(url, {
+      const response = await this.fetch(url, {
         method: 'POST',
         headers,
         body: requestBody,
@@ -218,6 +230,60 @@ export class TelegramClient extends EventEmitter {
     return this.call('copyMessage', {
       chat_id: chatId, from_chat_id: fromChatId, message_id: messageId, ...extra
     });
+  }
+
+  async editMessageLiveLocation(latitude, longitude, extra = {}) {
+    return this.call('editMessageLiveLocation', { latitude, longitude, ...extra });
+  }
+
+  async stopMessageLiveLocation(extra = {}) {
+    return this.call('stopMessageLiveLocation', extra);
+  }
+
+  async banChatMember(chatId, userId, extra = {}) {
+    return this.call('banChatMember', { chat_id: chatId, user_id: userId, ...extra });
+  }
+
+  async unbanChatMember(chatId, userId, extra = {}) {
+    return this.call('unbanChatMember', { chat_id: chatId, user_id: userId, ...extra });
+  }
+
+  async restrictChatMember(chatId, userId, permissions, extra = {}) {
+    return this.call('restrictChatMember', {
+      chat_id: chatId, user_id: userId, permissions, ...extra
+    });
+  }
+
+  async promoteChatMember(chatId, userId, extra = {}) {
+    return this.call('promoteChatMember', { chat_id: chatId, user_id: userId, ...extra });
+  }
+
+  async setChatTitle(chatId, title) {
+    return this.call('setChatTitle', { chat_id: chatId, title });
+  }
+
+  async setChatDescription(chatId, description, extra = {}) {
+    return this.call('setChatDescription', { chat_id: chatId, description, ...extra });
+  }
+
+  async exportChatInviteLink(chatId) {
+    return this.call('exportChatInviteLink', { chat_id: chatId });
+  }
+
+  async createChatInviteLink(chatId, extra = {}) {
+    return this.call('createChatInviteLink', { chat_id: chatId, ...extra });
+  }
+
+  async revokeChatInviteLink(chatId, inviteLink) {
+    return this.call('revokeChatInviteLink', { chat_id: chatId, invite_link: inviteLink });
+  }
+
+  async approveChatJoinRequest(chatId, userId) {
+    return this.call('approveChatJoinRequest', { chat_id: chatId, user_id: userId });
+  }
+
+  async declineChatJoinRequest(chatId, userId) {
+    return this.call('declineChatJoinRequest', { chat_id: chatId, user_id: userId });
   }
 
   async getChat(chatId) {
