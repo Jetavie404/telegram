@@ -59,12 +59,36 @@ export interface TelegramContext {
   getChatMember(userId: number): Promise<Record<string, unknown>>;
 }
 export type TelegramMiddleware = (ctx: TelegramContext, next: () => Promise<unknown>) => unknown | Promise<unknown>;
+export interface ModerationRuleOptions {
+  skipAdmins?: boolean;
+  deleteMessage?: boolean;
+  stop?: boolean;
+  warn?: boolean;
+  warningLimit?: number;
+  warningMessage?: string;
+  muteDuration?: number;
+  muteMessage?: string | false;
+}
+export interface AntiLinkOptions extends ModerationRuleOptions {
+  allowlist?: string[];
+}
+export interface AntiFloodOptions extends ModerationRuleOptions {
+  windowMs?: number;
+  limit?: number;
+}
 export interface ModerationOptions {
   welcome?: boolean | string | ((user: any, chat: any) => string);
   welcomeMessage?: string | ((user: any, chat: any) => string); welcomeBots?: boolean;
   left?: boolean | string | ((user: any, chat: any) => string);
   leftMessage?: string | ((user: any, chat: any) => string);
   afk?: boolean | { command?: string };
+  antiLink?: boolean | AntiLinkOptions;
+  antiFlood?: boolean | AntiFloodOptions;
+  ignoreUsers?: Array<number | string>;
+}
+export interface ModerationMiddleware extends TelegramMiddleware {
+  getWarnings(chatId: number | string, userId: number | string): number;
+  resetWarnings(chatId: number | string, userId: number | string): boolean;
 }
 export function createContext(bot: TelegramClient, update: Record<string, unknown> & { update_id: number }): TelegramContext;
 export function composeMiddleware(middleware: TelegramMiddleware[]): (ctx: TelegramContext) => Promise<unknown>;
