@@ -92,7 +92,7 @@ export interface ModerationMiddleware extends TelegramMiddleware {
 }
 export function createContext(bot: TelegramClient, update: Record<string, unknown> & { update_id: number }): TelegramContext;
 export function composeMiddleware(middleware: TelegramMiddleware[]): (ctx: TelegramContext) => Promise<unknown>;
-export function createModerationMiddleware(options?: ModerationOptions): TelegramMiddleware;
+export function createModerationMiddleware(options?: ModerationOptions): ModerationMiddleware;
 
 export class TelegramClient extends EventEmitter {
   constructor(token: string, options?: TelegramClientOptions);
