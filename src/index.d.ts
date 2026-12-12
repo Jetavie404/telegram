@@ -7,6 +7,7 @@ export interface TelegramClientOptions {
     timeout?: number;
     retryDelay?: number;
     allowedUpdates?: string[];
+    limit?: number;
   };
 }
 
