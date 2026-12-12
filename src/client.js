@@ -199,7 +199,7 @@ export class TelegramClient extends EventEmitter {
   async getFileLink(fileId) {
     const file = await this.getFile(fileId);
     if (!file.file_path) throw new TelegramError('Telegram did not return a file_path.');
-    return `${this.options.apiRoot.replace(/\\/$/, '')}/file/bot${this.token}/${file.file_path}`;
+    return `${this.options.apiRoot.replace(/\/$/, '')}/file/bot${this.token}/${file.file_path}`;
   }
 
   async downloadFile(fileId, options = {}) {
