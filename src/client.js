@@ -356,14 +356,34 @@ export class TelegramClient extends EventEmitter {
 
   async downloadFile(fileId, options = {}) {
     const url = await this.getFileLink(fileId);
-    const response = await fetch(url, {
-      signal: options.signal,
-      headers: options.headers
-    });
-    if (!response.ok) {
-      throw new TelegramNetworkError(`File download failed with HTTP ${response.status}.`);
+    const controller = new AbortController();
+    const timeout = options.timeout ?? this.options.timeout;
+    if (!Number.isInteger(timeout) || timeout < 1) {
+      throw new RangeError('download timeout must be a positive integer in milliseconds.');
     }
-    return Buffer.from(await response.arrayBuffer());
+    const timer = setTimeout(() => controller.abort(), timeout);
+    const abort = () => controller.abort(options.signal?.reason);
+    if (options.signal?.aborted) controller.abort(options.signal.reason);
+    else options.signal?.addEventListener('abort', abort, { once: true });
+    try {
+      const response = await this.fetch(url, {
+        signal: controller.signal,
+        headers: options.headers
+      });
+      if (!response.ok) {
+        throw new TelegramNetworkError(`File download failed with HTTP ${response.status}.`);
+      }
+      return Buffer.from(await response.arrayBuffer());
+    } catch (error) {
+      if (error instanceof TelegramNetworkError) throw error;
+      throw new TelegramNetworkError(
+        error.name === 'AbortError' ? 'File download timed out or was aborted.' : 'File download failed.',
+        { cause: error }
+      );
+    } finally {
+      clearTimeout(timer);
+      options.signal?.removeEventListener('abort', abort);
+    }
   }
 
   processUpdate(update) {
