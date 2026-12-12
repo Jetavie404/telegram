@@ -115,12 +115,10 @@ Stop long polling with `await bot.stopPolling()`. `startPolling()` runs until st
 | ESM package foundation | Implemented |
 | Telegram API request client | Implemented |
 | Long polling | Initial implementation |
-| Update event dispatch | Initial implementation (unknown/new update types are forwarded too) |
+| Update event dispatch | Initial implementation (forwards new update types too) |
+| Common message and chat helpers | Implemented |
 | TypeScript declarations | Initial implementation |
 | Automated unit tests | Initial implementation |
-| Common message helpers | Implemented |
-| Webhook receiver | Planned |
-| File/stream uploads | Planned |
 | Webhook receiver | Planned |
 | File/stream uploads | Planned |
 | Integration tests against Telegram | Planned |
