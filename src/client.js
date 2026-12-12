@@ -1,0 +1,211 @@
+import { EventEmitter } from 'node:events';
+import { TelegramError, TelegramNetworkError } from './errors.js';
+
+const API_BASE = 'https://api.telegram.org';
+
+export class TelegramClient extends EventEmitter {
+  constructor(token, options = {}) {
+    super();
+    if (!token || typeof token !== 'string') {
+      throw new TypeError('A valid Telegram bot token is required.');
+    }
+
+    this.token = token;
+    this.options = {
+      apiRoot: options.apiRoot ?? API_BASE,
+      timeout: options.timeout ?? 30_000,
+      polling: options.polling ?? {},
+      ...options
+    };
+    this.offset = 0;
+    this.polling = false;
+    this.pollingTask = null;
+    this.abortController = null;
+  }
+
+  async call(method, payload = {}, options = {}) {
+    const url = `${this.options.apiRoot}/bot${this.token}/${method}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), options.timeout ?? this.options.timeout);
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: options.signal ?? controller.signal
+      });
+
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        throw new TelegramNetworkError(`Telegram returned an invalid response for ${method}.`);
+      }
+
+      if (!response.ok || !data.ok) {
+        throw new TelegramError(data.description ?? `Telegram API request failed: ${method}`, {
+          code: data.error_code ?? response.status,
+          description: data.description,
+          parameters: data.parameters,
+          method
+        });
+      }
+
+      return data.result;
+    } catch (error) {
+      if (error instanceof TelegramError || error instanceof TelegramNetworkError) throw error;
+      throw new TelegramNetworkError(
+        error.name === 'AbortError' ? `Request timed out: ${method}` : error.message,
+        { cause: error }
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async getMe() {
+    return this.call('getMe');
+  }
+
+  async getUpdates(payload = {}) {
+    return this.call('getUpdates', payload);
+  }
+
+  async sendMessage(chatId, text, extra = {}) {
+    if (typeof text !== 'string' || !text.length) {
+      throw new TypeError('Message text must be a non-empty string.');
+    }
+    return this.call('sendMessage', { chat_id: chatId, text, ...extra });
+  }
+
+  async sendPhoto(chatId, photo, extra = {}) {
+    return this.call('sendPhoto', { chat_id: chatId, photo, ...extra });
+  }
+
+  async sendDocument(chatId, document, extra = {}) {
+    return this.call('sendDocument', { chat_id: chatId, document, ...extra });
+  }
+
+  async sendVideo(chatId, video, extra = {}) {
+    return this.call('sendVideo', { chat_id: chatId, video, ...extra });
+  }
+
+  async sendAudio(chatId, audio, extra = {}) {
+    return this.call('sendAudio', { chat_id: chatId, audio, ...extra });
+  }
+
+  async sendAnimation(chatId, animation, extra = {}) {
+    return this.call('sendAnimation', { chat_id: chatId, animation, ...extra });
+  }
+
+  async sendVoice(chatId, voice, extra = {}) {
+    return this.call('sendVoice', { chat_id: chatId, voice, ...extra });
+  }
+
+  async sendLocation(chatId, latitude, longitude, extra = {}) {
+    return this.call('sendLocation', {
+      chat_id: chatId, latitude, longitude, ...extra
+    });
+  }
+
+  async sendChatAction(chatId, action, extra = {}) {
+    return this.call('sendChatAction', { chat_id: chatId, action, ...extra });
+  }
+
+  async editMessageText(text, extra = {}) {
+    return this.call('editMessageText', { text, ...extra });
+  }
+
+  async deleteMessage(chatId, messageId) {
+    return this.call('deleteMessage', { chat_id: chatId, message_id: messageId });
+  }
+
+  async answerCallbackQuery(callbackQueryId, extra = {}) {
+    return this.call('answerCallbackQuery', {
+      callback_query_id: callbackQueryId, ...extra
+    });
+  }
+
+  async getFile(fileId) {
+    return this.call('getFile', { file_id: fileId });
+  }
+
+  async setWebhook(url, extra = {}) {
+    return this.call('setWebhook', { url, ...extra });
+  }
+
+  async deleteWebhook(extra = {}) {
+    return this.call('deleteWebhook', extra);
+  }
+
+  async startPolling(options = {}) {
+    if (this.polling) return this.pollingTask;
+
+    this.polling = true;
+    this.abortController = new AbortController();
+    const config = {
+      timeout: 25,
+      retryDelay: 1_500,
+      allowedUpdates: undefined,
+      ...this.options.polling,
+      ...options
+    };
+
+    this.pollingTask = (async () => {
+      this.emit('connection.update', { status: 'connecting' });
+
+      try {
+        while (this.polling) {
+          try {
+            const updates = await this.call('getUpdates', {
+              offset: this.offset,
+              timeout: config.timeout,
+              allowed_updates: config.allowedUpdates
+            }, { timeout: (config.timeout + 10) * 1000, signal: this.abortController.signal });
+
+            for (const update of updates) {
+              this.offset = update.update_id + 1;
+              this.emit('updates', update);
+              this.#dispatchUpdate(update);
+            }
+
+            if (this.polling) this.emit('connection.update', { status: 'connected' });
+          } catch (error) {
+            if (!this.polling) break;
+            this.emit('connection.update', { status: 'reconnecting', error });
+            this.emit('error', error);
+            await new Promise(resolve => setTimeout(resolve, config.retryDelay));
+          }
+        }
+      } finally {
+        this.polling = false;
+        this.emit('connection.update', { status: 'disconnected' });
+      }
+    })();
+
+    return this.pollingTask;
+  }
+
+  #dispatchUpdate(update) {
+    const types = [
+      'message', 'edited_message', 'channel_post', 'edited_channel_post',
+      'callback_query', 'inline_query', 'chosen_inline_result',
+      'my_chat_member', 'chat_member', 'chat_join_request',
+      'message_reaction', 'message_reaction_count', 'poll', 'poll_answer'
+    ];
+
+    for (const type of types) {
+      if (update[type]) {
+        this.emit(type, update[type]);
+        this.emit('update', { type, data: update[type], update });
+      }
+    }
+  }
+
+  async stopPolling() {
+    this.polling = false;
+    this.abortController?.abort();
+    await this.pollingTask?.catch(() => {});
+  }
+}
