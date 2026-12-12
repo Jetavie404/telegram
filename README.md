@@ -2,7 +2,7 @@
 
 **An event-driven, ESM-first Telegram Bot API library for Node.js.**
 
-> Development release: v0.3.0 adds middleware, context helpers, and opt-in group automation. The public API may change before 1.0.0.
+> Development release: v0.4.0 adds configurable group moderation. The public API may change before 1.0.0.
 
 ## Requirements
 
@@ -49,7 +49,9 @@ Never commit your bot token or share it publicly. The library uses Node.js built
 
 ```js
 const bot = makeTelegramBot(token, {
-  timeout: 30_000,\n  // Optional custom fetch implementation (proxy, tests, instrumentation).\n  fetch: globalThis.fetch,
+  timeout: 30_000,
+  // Optional custom fetch implementation (proxy, tests, instrumentation).
+  fetch: globalThis.fetch,
   polling: {
     timeout: 25,
     retryDelay: 1_500
@@ -76,6 +78,40 @@ bot.use(createModerationMiddleware({ welcome: true, left: true, afk: true }));
 ```
 
 Context includes `ctx.update`, `ctx.message`, `ctx.chat`, `ctx.from`, `ctx.text`, `ctx.match`, `ctx.reply()`, `ctx.replyWithHTML()`, `ctx.deleteMessage()`, `ctx.answerCallbackQuery()`, `ctx.ban()`, `ctx.restrict()`, and `ctx.getChatMember()`. Middleware errors emit `middleware.error`. Welcome/left templates support `{first_name}`, `{last_name}`, `{username}`, `{user_id}`, and `{chat_title}`. AFK uses `/afk [reason]`, clears when the user next sends a message, and notifies when someone replies to an AFK user or uses a Telegram text-mention entity. AFK state is memory-only and resets on restart.
+
+### Group moderation
+
+All moderation actions are opt-in. Add only the rules you want, and make sure the bot has the required administrator permissions in the group.
+
+```js
+bot.use(createModerationMiddleware({
+  welcome: true,
+  left: true,
+  afk: true,
+  antiLink: {
+    allowlist: ['example.com', 't.me/yourchannel'],
+    skipAdmins: true,
+    warningLimit: 3,
+    muteDuration: 3600
+  },
+  antiFlood: {
+    limit: 5,
+    windowMs: 5000,
+    skipAdmins: true,
+    muteDuration: 60
+  },
+  ignoreUsers: [123456789]
+}));
+```
+
+- `antiLink`: detects URL entities and common URL text, allows configured domains and their subdomains, then deletes disallowed-link messages and optionally warns.
+- `antiFlood`: tracks each user's message rate in a rolling time window and deletes messages above the configured limit.
+- `warningLimit` / `muteDuration`: when the warning threshold is reached, restricts the user for the configured number of seconds. Set `muteDuration: 0` to disable automatic muting.
+- `skipAdmins`: checks the sender's group status before applying that rule. If the check fails, moderation is skipped.
+- `ignoreUsers`: user IDs excluded from automated moderation.
+- `getWarnings(chatId, userId)` and `resetWarnings(chatId, userId)`: inspect or clear warning counts on the middleware instance.
+
+Warning counts, AFK status, and flood windows are currently stored in memory and reset when the process restarts. Anti-link and anti-flood are disabled unless configured.
 
 ## Events
 
@@ -188,7 +224,10 @@ Use HTTPS for the public webhook endpoint. Do not run long polling and webhooks 
 - `getChat(chatId)`, `getChatMember(chatId, userId)`, `getChatAdministrators(chatId)`
 - `pinChatMessage(chatId, messageId, extra)`, `unpinChatMessage(chatId, messageId, extra)`
 - `editMessageText(text, extra)`, `editMessageCaption(extra)`, `editMessageReplyMarkup(extra)`
-- `getChatMemberCount(chatId)`, `getUserProfilePhotos(userId, extra)`, `leaveChat(chatId)`\n- `banChatMember`, `unbanChatMember`, `restrictChatMember`, `promoteChatMember`\n- `setChatTitle`, `setChatDescription`, invite-link and join-request helpers\n- `editMessageLiveLocation`, `stopMessageLiveLocation`
+- `getChatMemberCount(chatId)`, `getUserProfilePhotos(userId, extra)`, `leaveChat(chatId)`
+- `banChatMember`, `unbanChatMember`, `restrictChatMember`, `promoteChatMember`
+- `setChatTitle`, `setChatDescription`, invite-link and join-request helpers
+- `editMessageLiveLocation`, `stopMessageLiveLocation`
 - `deleteMessage(chatId, messageId)`
 - `answerCallbackQuery(callbackQueryId, extra)`
 - `getMe()`, `getFile(fileId)`
@@ -210,7 +249,9 @@ Stop long polling with `await bot.stopPolling()`. `startPolling()` runs until st
 | Automated unit tests | Initial implementation |
 | Webhook handler | Initial implementation |
 | Multipart file uploads (path, Buffer, Blob, including media groups) | Implemented |
-| File downloads | Implemented with timeout and abort support |\n| Chat administration and invite links | Common helpers implemented |\n| Custom fetch injection | Implemented |
+| File downloads | Implemented with timeout and abort support |
+| Chat administration and invite links | Common helpers implemented |
+| Custom fetch injection | Implemented |
 | Integration tests against Telegram | Planned |
 
 ## License
