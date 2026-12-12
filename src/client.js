@@ -13,7 +13,7 @@ export class TelegramClient extends EventEmitter {
 
     this.token = token;
     this.options = {
-      apiRoot: options.apiRoot ?? API_BASE,
+      apiRoot: (options.apiRoot ?? API_BASE).replace(/\/$/, ''),
       timeout: options.timeout ?? 30_000,
       polling: options.polling ?? {},
       ...options
@@ -23,6 +23,7 @@ export class TelegramClient extends EventEmitter {
     this.pollingTask = null;
     this.abortController = null;
     this.recentUpdateIds = new Set();
+    this.connectionStatus = 'disconnected';
   }
 
   async call(method, payload = {}, options = {}) {
@@ -74,6 +75,12 @@ export class TelegramClient extends EventEmitter {
     }
   }
 
+  #setConnectionStatus(status, error) {
+    if (this.connectionStatus === status) return;
+    this.connectionStatus = status;
+    this.emit('connection.update', error ? { status, error } : { status });
+  }
+
   async getMe() {
     return this.call('getMe');
   }
@@ -87,6 +94,10 @@ export class TelegramClient extends EventEmitter {
       throw new TypeError('Message text must be a non-empty string.');
     }
     return this.call('sendMessage', { chat_id: chatId, text, ...extra });
+  }
+
+  async sendDice(chatId, extra = {}) {
+    return this.call('sendDice', { chat_id: chatId, ...extra });
   }
 
   async sendPhoto(chatId, photo, extra = {}) {
@@ -119,6 +130,20 @@ export class TelegramClient extends EventEmitter {
 
   async sendSticker(chatId, sticker, extra = {}) {
     return this.call('sendSticker', { chat_id: chatId, sticker, ...extra });
+  }
+
+  async stopPoll(chatId, messageId, extra = {}) {
+    return this.call('stopPoll', { chat_id: chatId, message_id: messageId, ...extra });
+  }
+
+  async editMessageMedia(media, extra = {}) {
+    return this.call('editMessageMedia', { media, ...extra });
+  }
+
+  async setMessageReaction(chatId, messageId, reaction, extra = {}) {
+    return this.call('setMessageReaction', {
+      chat_id: chatId, message_id: messageId, reaction, ...extra
+    });
   }
 
   async sendMediaGroup(chatId, media, extra = {}) {
@@ -310,7 +335,7 @@ export class TelegramClient extends EventEmitter {
     }
 
     this.pollingTask = (async () => {
-      this.emit('connection.update', { status: 'connecting' });
+      this.#setConnectionStatus('connecting');
 
       try {
         while (this.polling) {
@@ -327,7 +352,7 @@ export class TelegramClient extends EventEmitter {
               this.offset = Math.max(this.offset, update.update_id + 1);
             }
 
-            if (this.polling) this.emit('connection.update', { status: 'connected' });
+            if (this.polling) this.#setConnectionStatus('connected');
           } catch (error) {
             if (!this.polling || error.name === 'AbortError') break;
             const permanentApiError = error instanceof TelegramError
@@ -337,7 +362,7 @@ export class TelegramClient extends EventEmitter {
               this.emit('polling.error', error);
               break;
             }
-            this.emit('connection.update', { status: 'reconnecting', error });
+            this.#setConnectionStatus('reconnecting', error);
             if (this.listenerCount('error') > 0) this.emit('error', error);
             else this.emit('polling.error', error);
             const retryAfter = error instanceof TelegramError
@@ -360,7 +385,7 @@ export class TelegramClient extends EventEmitter {
         }
       } finally {
         this.polling = false;
-        this.emit('connection.update', { status: 'disconnected' });
+        this.#setConnectionStatus('disconnected');
       }
     })();
 
