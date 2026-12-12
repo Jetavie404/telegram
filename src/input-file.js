@@ -28,7 +28,7 @@ export class InputFile {
     const data = await readFile(path);
     return new InputFile(data, {
       filename: options.filename ?? basename(path),
-      contentType: options.contentType ?? MIME_TYPES[extname(options.filename ?? path).toLowerCase()]
+      contentType: options.contentType ?? MIME_TYPES[extname(options.filename ?? path).toLowerCase()] ?? 'application/octet-stream'
     });
   }
 
