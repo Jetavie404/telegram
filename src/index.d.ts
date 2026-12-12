@@ -60,6 +60,9 @@ export class TelegramClient extends EventEmitter {
   sendAudio(chatId: number | string, audio: string | InputFile, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
   sendAnimation(chatId: number | string, animation: string | InputFile, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
   sendVoice(chatId: number | string, voice: string | InputFile, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  sendVideoNote(chatId: number | string, videoNote: string | InputFile, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  sendSticker(chatId: number | string, sticker: string | InputFile, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  sendMediaGroup(chatId: number | string, media: Record<string, unknown>[], extra?: Record<string, unknown>): Promise<Record<string, unknown>[]>;
   sendLocation(chatId: number | string, latitude: number, longitude: number, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
   sendContact(chatId: number | string, phoneNumber: string, firstName: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
   sendVenue(chatId: number | string, latitude: number, longitude: number, title: string, address: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
@@ -68,6 +71,11 @@ export class TelegramClient extends EventEmitter {
   forwardMessage(chatId: number | string, fromChatId: number | string, messageId: number, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
   copyMessage(chatId: number | string, fromChatId: number | string, messageId: number, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
   editMessageText(text: string, extra?: Record<string, unknown>): Promise<Record<string, unknown> | boolean>;
+  editMessageCaption(extra?: Record<string, unknown>): Promise<Record<string, unknown> | boolean>;
+  editMessageReplyMarkup(extra?: Record<string, unknown>): Promise<Record<string, unknown> | boolean>;
+  getChatMemberCount(chatId: number | string): Promise<number>;
+  getUserProfilePhotos(userId: number, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  leaveChat(chatId: number | string): Promise<boolean>;
   deleteMessage(chatId: number | string, messageId: number): Promise<boolean>;
   answerCallbackQuery(callbackQueryId: string, extra?: Record<string, unknown>): Promise<boolean>;
   getFile(fileId: string): Promise<Record<string, unknown>>;
