@@ -2,7 +2,7 @@
 
 **An event-driven, ESM-first Telegram Bot API library for Node.js.**
 
-> Early development: v0.2.0 adds request configuration and common group administration helpers. The public API may change before 1.0.0.
+> Development release: v0.3.0 adds middleware, context helpers, and opt-in group automation. The public API may change before 1.0.0.
 
 ## Requirements
 
@@ -56,6 +56,26 @@ const bot = makeTelegramBot(token, {
   }
 });
 ```
+
+## Middleware and context
+
+```js
+import { createModerationMiddleware } from '@jetavie/telegram';
+
+bot.use(async (ctx, next) => {
+  console.log(ctx.updateType, ctx.from?.id);
+  await next();
+});
+bot.command('start', ctx => ctx.reply('Hello!'));
+bot.command('ban', async ctx => {
+  const userId = Number(ctx.match);
+  if (Number.isInteger(userId)) await ctx.ban(userId);
+});
+bot.onText(/^hello$/i, ctx => ctx.reply('Hi!'));
+bot.use(createModerationMiddleware({ welcome: true, left: true, afk: true }));
+```
+
+Context includes `ctx.update`, `ctx.message`, `ctx.chat`, `ctx.from`, `ctx.text`, `ctx.match`, `ctx.reply()`, `ctx.replyWithHTML()`, `ctx.deleteMessage()`, `ctx.answerCallbackQuery()`, `ctx.ban()`, `ctx.restrict()`, and `ctx.getChatMember()`. Middleware errors emit `middleware.error`. Welcome/left templates support `{first_name}`, `{last_name}`, `{username}`, `{user_id}`, and `{chat_title}`. AFK uses `/afk [reason]`, clears when the user next sends a message, and notifies when someone replies to an AFK user or uses a Telegram text-mention entity. AFK state is memory-only and resets on restart.
 
 ## Events
 
