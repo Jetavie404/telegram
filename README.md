@@ -2,7 +2,7 @@
 
 **An event-driven, ESM-first Telegram Bot API library for Node.js.**
 
-> Early development: this is an initial foundation release. The public API may change before 1.0.0.
+> Early development: v0.2.0 adds request configuration and common group administration helpers. The public API may change before 1.0.0.
 
 ## Requirements
 
@@ -49,7 +49,7 @@ Never commit your bot token or share it publicly. The library uses Node.js built
 
 ```js
 const bot = makeTelegramBot(token, {
-  timeout: 30_000,
+  timeout: 30_000,\n  // Optional custom fetch implementation (proxy, tests, instrumentation).\n  fetch: globalThis.fetch,
   polling: {
     timeout: 25,
     retryDelay: 1_500
@@ -168,7 +168,7 @@ Use HTTPS for the public webhook endpoint. Do not run long polling and webhooks 
 - `getChat(chatId)`, `getChatMember(chatId, userId)`, `getChatAdministrators(chatId)`
 - `pinChatMessage(chatId, messageId, extra)`, `unpinChatMessage(chatId, messageId, extra)`
 - `editMessageText(text, extra)`, `editMessageCaption(extra)`, `editMessageReplyMarkup(extra)`
-- `getChatMemberCount(chatId)`, `getUserProfilePhotos(userId, extra)`, `leaveChat(chatId)`
+- `getChatMemberCount(chatId)`, `getUserProfilePhotos(userId, extra)`, `leaveChat(chatId)`\n- `banChatMember`, `unbanChatMember`, `restrictChatMember`, `promoteChatMember`\n- `setChatTitle`, `setChatDescription`, invite-link and join-request helpers\n- `editMessageLiveLocation`, `stopMessageLiveLocation`
 - `deleteMessage(chatId, messageId)`
 - `answerCallbackQuery(callbackQueryId, extra)`
 - `getMe()`, `getFile(fileId)`
@@ -190,7 +190,7 @@ Stop long polling with `await bot.stopPolling()`. `startPolling()` runs until st
 | Automated unit tests | Initial implementation |
 | Webhook handler | Initial implementation |
 | Multipart file uploads (path, Buffer, Blob, including media groups) | Implemented |
-| File downloads | Initial implementation |
+| File downloads | Implemented with timeout and abort support |\n| Chat administration and invite links | Common helpers implemented |\n| Custom fetch injection | Implemented |
 | Integration tests against Telegram | Planned |
 
 ## License
