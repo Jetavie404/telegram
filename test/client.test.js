@@ -60,3 +60,69 @@ test('sendMessage validates message text', async () => {
   const bot = new TelegramClient('123:test');
   await assert.rejects(bot.sendMessage(42, ''), TypeError);
 });
+
+
+test('InputFile uploads use multipart/form-data with attach references', async () => {
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 8 } }), { status: 200 });
+  };
+
+  const { InputFile } = await import('../src/index.js');
+  const bot = new TelegramClient('123:test');
+  await bot.sendDocument(42, InputFile.fromBuffer(Buffer.from('hello'), 'hello.txt', 'text/plain'));
+
+  assert.ok(request.options.body instanceof FormData);
+  assert.equal(request.options.headers, undefined);
+  assert.equal(request.options.body.get('document'), 'attach://file0');
+  assert.equal(request.options.body.get('file0').name, 'hello.txt');
+  assert.equal(await request.options.body.get('file0').text(), 'hello');
+});
+
+test('processUpdate dispatches an update once and ignores duplicate update ids', () => {
+  const bot = new TelegramClient('123:test');
+  let received = 0;
+  bot.on('message', () => received++);
+  const update = { update_id: 99, message: { text: 'hello' } };
+
+  assert.equal(bot.processUpdate(update), true);
+  assert.equal(bot.processUpdate(update), false);
+  assert.equal(received, 1);
+});
+
+test('webhook handler validates secret and dispatches valid updates', async () => {
+  const { createWebhookHandler } = await import('../src/index.js');
+  const bot = new TelegramClient('123:test');
+  let received = 0;
+  bot.on('message', () => received++);
+  const handler = createWebhookHandler(bot, { path: '/telegram-hook', secretToken: 'secret_123' });
+
+  const invoke = async (secret) => {
+    const req = {
+      method: 'POST',
+      url: '/telegram-hook',
+      headers: {
+        'content-type': 'application/json',
+        'x-telegram-bot-api-secret-token': secret
+      },
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from(JSON.stringify({ update_id: 100, message: { text: 'webhook' } }));
+      }
+    };
+    const res = {
+      headersSent: false,
+      headers: {},
+      setHeader(key, value) { this.headers[key] = value; },
+      end(body) { this.body = body; this.headersSent = true; }
+    };
+    await handler(req, res);
+    return res;
+  };
+
+  const denied = await invoke('wrong');
+  assert.equal(denied.statusCode, 401);
+  const accepted = await invoke('secret_123');
+  assert.equal(accepted.statusCode, 200);
+  assert.equal(received, 1);
+});
