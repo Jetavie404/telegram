@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { TelegramError, TelegramNetworkError } from './errors.js';
 import { InputFile, buildRequestBody } from './input-file.js';
+import { createContext, composeMiddleware } from './middleware.js';
 
 const API_BASE = 'https://api.telegram.org';
 
@@ -431,7 +432,8 @@ export class TelegramClient extends EventEmitter {
     this.emit('updates', update);
     this.#dispatchUpdate(update);
     if (this.middleware.length) {
-      import('./middleware.js').then(({ createContext, composeMiddleware }) => composeMiddleware(this.middleware)(createContext(this, update)))
+      const chain = [...this.middleware];
+      void composeMiddleware(chain)(createContext(this, update))
         .catch(error => this.emit('middleware.error', error, update));
     }
     return true;
