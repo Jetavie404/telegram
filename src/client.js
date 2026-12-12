@@ -33,7 +33,7 @@ export class TelegramClient extends EventEmitter {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
-        signal: options.signal ?? controller.signal
+        signal: options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal
       });
 
       let data;
@@ -131,6 +131,10 @@ export class TelegramClient extends EventEmitter {
     return this.call('getFile', { file_id: fileId });
   }
 
+  async getWebhookInfo() {
+    return this.call('getWebhookInfo');
+  }
+
   async setWebhook(url, extra = {}) {
     return this.call('setWebhook', { url, ...extra });
   }
@@ -172,11 +176,22 @@ export class TelegramClient extends EventEmitter {
 
             if (this.polling) this.emit('connection.update', { status: 'connected' });
           } catch (error) {
-            if (!this.polling) break;
+            if (!this.polling || error.name === 'AbortError') break;
             this.emit('connection.update', { status: 'reconnecting', error });
             if (this.listenerCount('error') > 0) this.emit('error', error);
             else this.emit('polling.error', error);
-            await new Promise(resolve => setTimeout(resolve, config.retryDelay));
+            await new Promise(resolve => {
+              const timer = setTimeout(done, config.retryDelay);
+              function done() {
+                this.abortController?.signal.removeEventListener('abort', stop);
+                resolve();
+              }
+              const stop = () => {
+                clearTimeout(timer);
+                resolve();
+              };
+              this.abortController?.signal.addEventListener('abort', stop, { once: true });
+            });
           }
         }
       } finally {
@@ -189,18 +204,12 @@ export class TelegramClient extends EventEmitter {
   }
 
   #dispatchUpdate(update) {
-    const types = [
-      'message', 'edited_message', 'channel_post', 'edited_channel_post',
-      'callback_query', 'inline_query', 'chosen_inline_result',
-      'my_chat_member', 'chat_member', 'chat_join_request',
-      'message_reaction', 'message_reaction_count', 'poll', 'poll_answer'
-    ];
-
-    for (const type of types) {
-      if (update[type]) {
-        this.emit(type, update[type]);
-        this.emit('update', { type, data: update[type], update });
-      }
+    // Telegram adds update types over time. Dispatch every actual payload key
+    // instead of maintaining a list that can become outdated.
+    for (const [type, data] of Object.entries(update)) {
+      if (type === 'update_id' || data == null) continue;
+      this.emit(type, data);
+      this.emit('update', { type, data, update });
     }
   }
 
