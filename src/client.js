@@ -26,6 +26,9 @@ export class TelegramClient extends EventEmitter {
   async call(method, payload = {}, options = {}) {
     const url = `${this.options.apiRoot}/bot${this.token}/${method}`;
     const controller = new AbortController();
+    const abortFromExternal = () => controller.abort(options.signal?.reason);
+    if (options.signal?.aborted) controller.abort(options.signal.reason);
+    else options.signal?.addEventListener('abort', abortFromExternal, { once: true });
     const timeout = setTimeout(() => controller.abort(), options.timeout ?? this.options.timeout);
 
     try {
@@ -33,7 +36,7 @@ export class TelegramClient extends EventEmitter {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
-        signal: options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal
+        signal: controller.signal
       });
 
       let data;
@@ -61,6 +64,7 @@ export class TelegramClient extends EventEmitter {
       );
     } finally {
       clearTimeout(timeout);
+      options.signal?.removeEventListener('abort', abortFromExternal);
     }
   }
 
