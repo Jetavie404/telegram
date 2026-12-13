@@ -517,16 +517,19 @@ export class TelegramClient extends EventEmitter {
               : undefined;
             const delay = Math.max(config.retryDelay, Number(retryAfter ?? 0) * 1000);
             await new Promise(resolve => {
-              const timer = setTimeout(done, delay);
+              let timer;
               const done = () => {
+                if (timer) clearTimeout(timer);
                 this.abortController?.signal.removeEventListener('abort', stop);
                 resolve();
               };
-              const stop = () => {
-                clearTimeout(timer);
-                resolve();
-              };
-              this.abortController?.signal.addEventListener('abort', stop, { once: true });
+              const stop = () => done();
+              timer = setTimeout(done, delay);
+              if (this.abortController?.signal.aborted) {
+                done();
+              } else {
+                this.abortController?.signal.addEventListener('abort', stop, { once: true });
+              }
             });
           }
         }
